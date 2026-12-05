@@ -2,12 +2,11 @@ function renderPrivacy(root) {
   root.innerHTML = `
     <section class="lesson-detail">
       <h1>Privacy &amp; Help</h1>
-      <p>Last updated: November 7, 2026</p>
+      <p>Last updated: December 4, 2026</p>
       <h2>Who operates this app</h2>
       <p>Brush And Beyond Art For Tomorrow operates Brush &amp; Beyond.
-        Parents and guardians can contact us for support or privacy questions at
-        <strong>brushbeyond07@gmail.com</strong>. Please do not include a child's full
-        name or other sensitive information in your message.</p>
+        Parents and guardians can find our support and privacy contact details in
+        <a href="index.html#/parents">Parents &amp; carers</a>, after an adult check.</p>
       <h2>Your local artist profile</h2>
       <p>Brush &amp; Beyond stores your nickname, selected avatar, earned badges,
         milestone history, completed-video flags, and last lesson on this device. Choose a made-up nickname,
@@ -37,8 +36,7 @@ function renderPrivacy(root) {
         connection and try again. Written steps remain available in the installed
         app. Progress is stored on this device only, so it will not appear on another device.</p>
       <p>For the full public privacy policy, support page, provider policies, or outside links,
-        open <a href="index.html#/parents">Parents &amp; carers</a>. Support email goes
-        to the operator through Gmail; do not include sensitive information about children.</p>
+        open <a href="index.html#/parents">Parents &amp; carers</a>. When contacting us, please do not include sensitive information about children.</p>
       <a href="index.html#/profile">My Profile</a> · <a href="index.html#/">Back to lessons</a>
     </section>
   `;
