@@ -3,6 +3,8 @@
 //   node scripts/app-store-submit.js                 # dry run: show state and what would happen
 //   node scripts/app-store-submit.js submit --confirm
 //   node scripts/app-store-submit.js release --confirm
+//   node scripts/app-store-submit.js build              # list recent builds + processing state
+//   node scripts/app-store-submit.js set-build 4 --confirm   # attach build 4 to version 1.0
 //
 // App Privacy has no public API: publish it in the App Store Connect web UI first,
 // otherwise Apple rejects the submission and this script prints Apple's error.
@@ -15,8 +17,10 @@ const issuerId = '3e1fe9c5-32ef-471c-b063-3da2341ba457';
 const appId = '6832145033';
 const keyPath = process.env.ASC_PRIVATE_KEY_PATH || path.resolve(__dirname, '../.local-credentials/AuthKey_' + keyId + '.p8');
 
-const [action = 'status', flag] = process.argv.slice(2);
-const confirmed = flag === '--confirm';
+const args = process.argv.slice(2);
+const action = args[0] || 'status';
+const confirmed = args.includes('--confirm');
+const buildArg = args.find((a, i) => i > 0 && /^\d+$/.test(a));
 
 function makeToken() {
   if (!fs.existsSync(keyPath)) throw new Error('Private key not found at ' + keyPath);
@@ -62,7 +66,18 @@ async function main() {
       throw new Error(`Cannot submit from state ${state}.`);
     }
     if (!confirmed) return console.log('Dry run: would create a review submission for 1.0 and submit it. Re-run with --confirm.');
-    let sub = (openSubs.data || []).find((s) => s.attributes.state === 'READY_FOR_REVIEW');
+    let sub = (openSubs.data || []).find((s) => s.attributes.state === 'UNRESOLVED_ISSUES');
+    if (sub) {
+      // Resubmitting after a rejection: mark the rejected items resolved, then submit the same submission.
+      const rejected = await api('GET', `reviewSubmissions/${sub.id}/items`);
+      for (const item of rejected.data || []) {
+        if (item.attributes.state === 'REJECTED') {
+          await api('PATCH', `reviewSubmissionItems/${item.id}`, { type: 'reviewSubmissionItems', id: item.id, attributes: { resolved: true } });
+          console.log(`Marked item ${item.id} resolved`);
+        }
+      }
+    }
+    if (!sub) sub = (openSubs.data || []).find((s) => s.attributes.state === 'READY_FOR_REVIEW');
     if (!sub) {
       sub = (await api('POST', 'reviewSubmissions', {
         type: 'reviewSubmissions',
@@ -86,6 +101,21 @@ async function main() {
     return console.log(`Submitted for review. Submission state: ${done.data.attributes.state}`);
   }
 
+  const current = await api('GET', `appStoreVersions/${version.id}/build`);
+  console.log(`Attached build: ${current.data?.attributes?.version ?? 'none'}`);
+
+  if (action === 'build' || action === 'set-build') {
+    const builds = await api('GET', `builds?filter[app]=${appId}&sort=-uploadedDate&limit=5&fields[builds]=version,processingState,uploadedDate`);
+    for (const b of builds.data || []) console.log(`Build ${b.attributes.version}: ${b.attributes.processingState} (uploaded ${b.attributes.uploadedDate})`);
+    if (action === 'build') return;
+    const target = (builds.data || []).find((b) => b.attributes.version === buildArg);
+    if (!target) throw new Error(`Build ${buildArg} not found.`);
+    if (target.attributes.processingState !== 'VALID') throw new Error(`Build ${buildArg} is ${target.attributes.processingState}; wait until VALID.`);
+    if (!confirmed) return console.log(`Dry run: would attach build ${buildArg} to version 1.0. Re-run with --confirm.`);
+    await api('PATCH', `appStoreVersions/${version.id}/relationships/build`, { type: 'builds', id: target.id });
+    return console.log(`Attached build ${buildArg} to version 1.0.`);
+  }
+
   if (action === 'release') {
     if (state !== 'PENDING_DEVELOPER_RELEASE') throw new Error(`Release needs PENDING_DEVELOPER_RELEASE (approved); current state is ${state}.`);
     if (!confirmed) return console.log('Dry run: would release 1.0 to the App Store. Re-run with --confirm.');
@@ -96,7 +126,7 @@ async function main() {
     return console.log('Release requested. The app goes live once Apple finishes processing (can take up to 24h).');
   }
 
-  console.log('Usage: node scripts/app-store-submit.js [submit|release] [--confirm]');
+  console.log('Usage: node scripts/app-store-submit.js [submit|release|build|set-build N] [--confirm]');
 }
 
 main().catch((error) => {
