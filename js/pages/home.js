@@ -1,18 +1,18 @@
-// Stats shown in the "fun facts" row below. The YouTube numbers (views,
-// videos) update themselves: a daily GitHub Action writes them to
-// js/data/youtube-stats.json, and this page reads that file live from
-// GitHub — see scripts/update-youtube-stats.js. The values here are only
-// the fallback shown if that file can't be loaded (e.g. offline) or hasn't
-// been filled in yet. `countriesReached` isn't public on YouTube, so it
-// stays manual — check YouTube Studio > Analytics > Audience.
+// Stats shown in the "fun facts" row below. The YouTube numbers come from the
+// bundled snapshot js/data/youtube-stats.json, refreshed daily in the repo by a
+// GitHub Action (scripts/update-youtube-stats.js). The app deliberately makes no
+// live request (Kids-category privacy), so numbers only change with a new app
+// build — pull the latest stats before every build. They are shown rounded down
+// ("64,000+") so the figure stays true as the channel keeps growing. The values
+// here are only the fallback if the snapshot can't be read. `countriesReached`
+// isn't public on YouTube, so it stays manual (YouTube Studio > Analytics > Audience).
 const STATS = {
   videosMade: '120+',
   countriesReached: '30+',
   youtubeViews: '43,000+',
 };
 
-// Read live from GitHub so the iOS app picks up new numbers without an App
-// Store update; the bundled copy is the backup if GitHub is unreachable.
+// Bundled snapshot only; no network request.
 const YOUTUBE_STATS_URLS = [
   'js/data/youtube-stats.json',
 ];
@@ -38,12 +38,17 @@ function loadYoutubeStats() {
   return youtubeStatsPromise;
 }
 
+// Round down to a step and add "+", e.g. 64,890 → "64,000+", 167 → "160+".
+function atLeast(n, step) {
+  return (Math.floor(n / step) * step).toLocaleString('en-US') + '+';
+}
+
 async function fillLiveStats(root) {
   const data = await loadYoutubeStats();
   if (!data) return;
   const values = {
-    youtubeViews: data.viewCount.toLocaleString('en-US'),
-    videosMade: data.videoCount != null ? data.videoCount.toLocaleString('en-US') : null,
+    youtubeViews: atLeast(data.viewCount, 1000),
+    videosMade: data.videoCount != null ? atLeast(data.videoCount, 10) : null,
   };
   for (const [key, value] of Object.entries(values)) {
     const el = root.querySelector(`[data-stat="${key}"]`);

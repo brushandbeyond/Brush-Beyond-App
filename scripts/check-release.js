@@ -83,6 +83,13 @@ check('Video covers are bundled and browsing has no remote font links', () => {
   }
   return !read('index.html').includes('fonts.googleapis.com');
 });
+check('Bundled YouTube stats are fresh (run git pull before building)', () => {
+  // The app shows this snapshot with no live request, so a stale file ships stale numbers.
+  const { updatedAt } = JSON.parse(read('js/data/youtube-stats.json'));
+  const ageDays = (Date.now() - Date.parse(updatedAt)) / 86400000;
+  if (!(ageDays <= 3)) throw new Error(`snapshot is from ${updatedAt} (${Math.floor(ageDays)} days old)`);
+  return true;
+});
 const version = xcode.stdout && xcode.stdout.match(/Xcode (\d+)/);
 console.log(version && Number(version[1]) >= 26
   ? `PASS Xcode ${version[1]} is selected`
