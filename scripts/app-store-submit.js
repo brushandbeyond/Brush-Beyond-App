@@ -1,4 +1,6 @@
-// Submit iOS 1.0 for App Review, or release an approved version (manual release).
+// Submit an iOS version for App Review, or release an approved version (manual release).
+// Version defaults to 1.0; set ASC_VERSION=1.0.1 (etc.) for updates.
+//   ASC_VERSION=1.0.1 node scripts/app-store-submit.js create-version "What's New text" --confirm
 //
 //   node scripts/app-store-submit.js                 # dry run: show state and what would happen
 //   node scripts/app-store-submit.js submit --confirm
@@ -21,6 +23,7 @@ const args = process.argv.slice(2);
 const action = args[0] || 'status';
 const confirmed = args.includes('--confirm');
 const buildArg = args.find((a, i) => i > 0 && /^\d+$/.test(a));
+const versionString = process.env.ASC_VERSION || '1.0';
 
 function makeToken() {
   if (!fs.existsSync(keyPath)) throw new Error('Private key not found at ' + keyPath);
@@ -53,10 +56,29 @@ async function api(method, resource, body) {
 
 async function main() {
   const versions = await api('GET', `apps/${appId}/appStoreVersions?filter[platform]=IOS&limit=5`);
-  const version = (versions.data || []).find((v) => v.attributes.versionString === '1.0');
-  if (!version) throw new Error('iOS version 1.0 not found.');
+  let version = (versions.data || []).find((v) => v.attributes.versionString === versionString);
+  if (action === 'create-version') {
+    const whatsNew = args.find((a, i) => i > 0 && a !== '--confirm');
+    if (!whatsNew) throw new Error('Pass the What\'s New text.');
+    if (!confirmed) return console.log(`Dry run: would ${version ? 'update' : 'create'} version ${versionString} with What's New: ${whatsNew}`);
+    if (!version) {
+      version = (await api('POST', 'appStoreVersions', {
+        type: 'appStoreVersions',
+        attributes: { platform: 'IOS', versionString, releaseType: 'MANUAL' },
+        relationships: { app: { data: { type: 'apps', id: appId } } },
+      })).data;
+      console.log(`Created version ${versionString}`);
+    }
+    const locs = await api('GET', `appStoreVersions/${version.id}/appStoreVersionLocalizations`);
+    for (const loc of locs.data || []) {
+      await api('PATCH', `appStoreVersionLocalizations/${loc.id}`, { type: 'appStoreVersionLocalizations', id: loc.id, attributes: { whatsNew } });
+      console.log(`Set What's New for ${loc.attributes.locale}`);
+    }
+    return;
+  }
+  if (!version) throw new Error(`iOS version ${versionString} not found.`);
   const state = version.attributes.appStoreState;
-  console.log(`Version 1.0 state: ${state}`);
+  console.log(`Version ${versionString} state: ${state}`);
 
   const openSubs = await api('GET', `reviewSubmissions?filter[app]=${appId}&filter[platform]=IOS&limit=10`);
   for (const s of openSubs.data || []) console.log(`Review submission ${s.id}: ${s.attributes.state}`);
@@ -65,7 +87,7 @@ async function main() {
     if (state !== 'PREPARE_FOR_SUBMISSION' && state !== 'DEVELOPER_REJECTED' && state !== 'REJECTED') {
       throw new Error(`Cannot submit from state ${state}.`);
     }
-    if (!confirmed) return console.log('Dry run: would create a review submission for 1.0 and submit it. Re-run with --confirm.');
+    if (!confirmed) return console.log(`Dry run: would create a review submission for ${versionString} and submit it. Re-run with --confirm.`);
     let sub = (openSubs.data || []).find((s) => s.attributes.state === 'UNRESOLVED_ISSUES');
     if (sub) {
       // Resubmitting after a rejection: mark the rejected items resolved, then submit the same submission.
@@ -95,7 +117,7 @@ async function main() {
           appStoreVersion: { data: { type: 'appStoreVersions', id: version.id } },
         },
       });
-      console.log('Added version 1.0 to the submission');
+      console.log(`Added version ${versionString} to the submission`);
     }
     const done = await api('PATCH', `reviewSubmissions/${sub.id}`, { type: 'reviewSubmissions', id: sub.id, attributes: { submitted: true } });
     return console.log(`Submitted for review. Submission state: ${done.data.attributes.state}`);
@@ -111,14 +133,14 @@ async function main() {
     const target = (builds.data || []).find((b) => b.attributes.version === buildArg);
     if (!target) throw new Error(`Build ${buildArg} not found.`);
     if (target.attributes.processingState !== 'VALID') throw new Error(`Build ${buildArg} is ${target.attributes.processingState}; wait until VALID.`);
-    if (!confirmed) return console.log(`Dry run: would attach build ${buildArg} to version 1.0. Re-run with --confirm.`);
+    if (!confirmed) return console.log(`Dry run: would attach build ${buildArg} to version ${versionString}. Re-run with --confirm.`);
     await api('PATCH', `appStoreVersions/${version.id}/relationships/build`, { type: 'builds', id: target.id });
-    return console.log(`Attached build ${buildArg} to version 1.0.`);
+    return console.log(`Attached build ${buildArg} to version ${versionString}.`);
   }
 
   if (action === 'release') {
     if (state !== 'PENDING_DEVELOPER_RELEASE') throw new Error(`Release needs PENDING_DEVELOPER_RELEASE (approved); current state is ${state}.`);
-    if (!confirmed) return console.log('Dry run: would release 1.0 to the App Store. Re-run with --confirm.');
+    if (!confirmed) return console.log(`Dry run: would release ${versionString} to the App Store. Re-run with --confirm.`);
     await api('POST', 'appStoreVersionReleaseRequests', {
       type: 'appStoreVersionReleaseRequests',
       relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: version.id } } },
@@ -126,7 +148,7 @@ async function main() {
     return console.log('Release requested. The app goes live once Apple finishes processing (can take up to 24h).');
   }
 
-  console.log('Usage: node scripts/app-store-submit.js [submit|release|build|set-build N] [--confirm]');
+  console.log('Usage: [ASC_VERSION=x.y.z] node scripts/app-store-submit.js [submit|release|build|set-build N|create-version "text"] [--confirm]');
 }
 
 main().catch((error) => {

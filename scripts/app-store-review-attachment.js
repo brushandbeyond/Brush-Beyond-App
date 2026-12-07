@@ -1,4 +1,4 @@
-// Upload files to version 1.0's App Review Information → Attachment, or list existing ones.
+// Upload a file to an iOS version's (ASC_VERSION, default 1.0) App Review Information → Attachment, or list existing ones.
 //
 //   node scripts/app-store-review-attachment.js                   # list attachments
 //   node scripts/app-store-review-attachment.js file1.jpg file2.jpg
@@ -35,7 +35,7 @@ async function api(method, resource, body) {
 }
 
 async function main() {
-  const versions = await api('GET', `apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[versionString]=1.0`);
+  const versions = await api('GET', `apps/${appId}/appStoreVersions?filter[platform]=IOS&filter[versionString]=${process.env.ASC_VERSION || '1.0'}`);
   const version = versions.data[0];
   const detail = (await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`)).data;
 
