@@ -2,7 +2,7 @@ function renderPrivacy(root) {
   root.innerHTML = `
     <section class="lesson-detail">
       <h1>Privacy &amp; Help</h1>
-      <p>Last updated: December 4, 2026</p>
+      <p>Last updated: December 7, 2026</p>
       <h2>Who operates this app</h2>
       <p>Brush And Beyond Art For Tomorrow operates Brush &amp; Beyond.
         Parents and guardians can find our support and privacy contact details in
@@ -22,9 +22,13 @@ function renderPrivacy(root) {
         receives network and technical information, including your IP address and
         device/browser information, and may use cookies or similar storage. Its player
         may show advertising or links. Privacy-enhanced mode does not prevent all data processing.</p>
-      <p>Fonts, cover images, lesson text, and a statistics snapshot are bundled in the
-        app. Browsing does not automatically fetch Google Fonts, YouTube thumbnails,
-        or GitHub statistics. Parent video settings are stored locally.</p>
+      <p>Fonts, cover images, and lesson text are bundled in the app. Browsing does not
+        fetch Google Fonts or YouTube thumbnails. The home screen downloads a small file
+        with our YouTube channel's public view and video counts from GitHub
+        (raw.githubusercontent.com), where we host it, so the numbers stay current. This
+        request sends no cookies, identifiers, or information about you or your child; like
+        any web request, GitHub receives your IP address and basic device/network
+        information to deliver the file. Parent video settings are stored locally.</p>
       <p>Parents can turn off YouTube access in Parents &amp; carers. This prevents new
         video requests, but does not erase Google's records or cookies. Parent gates
         restrict outside navigation; they do not themselves verify legal parental consent.</p>

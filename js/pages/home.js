@@ -1,10 +1,11 @@
-// Stats shown in the "fun facts" row below. The YouTube numbers come from the
-// bundled snapshot js/data/youtube-stats.json, refreshed daily in the repo by a
-// GitHub Action (scripts/update-youtube-stats.js). The app deliberately makes no
-// live request (Kids-category privacy), so numbers only change with a new app
-// build — pull the latest stats before every build. They are shown rounded down
-// ("64,000+") so the figure stays true as the channel keeps growing. The values
-// here are only the fallback if the snapshot can't be read. `countriesReached`
+// Stats shown in the "fun facts" row below. A daily GitHub Action
+// (scripts/update-youtube-stats.js) writes the channel's YouTube numbers to
+// js/data/youtube-stats.json in the repo. The app downloads that file from
+// GitHub on the home screen, so numbers update daily without an App Store
+// release. The request is anonymous (no cookies, no referrer, no identifiers)
+// and sends nothing about the user. If it fails (offline), the copy bundled in
+// the app is shown rounded down ("64,000+") so an older snapshot still reads
+// as true. The STATS values are the last-resort fallback. `countriesReached`
 // isn't public on YouTube, so it stays manual (YouTube Studio > Analytics > Audience).
 const STATS = {
   videosMade: '120+',
@@ -12,9 +13,9 @@ const STATS = {
   youtubeViews: '43,000+',
 };
 
-// Bundled snapshot only; no network request.
-const YOUTUBE_STATS_URLS = [
-  'js/data/youtube-stats.json',
+const YOUTUBE_STATS_SOURCES = [
+  { url: 'https://raw.githubusercontent.com/brushandbeyond/Brush-Beyond-App/main/js/data/youtube-stats.json', live: true },
+  { url: 'js/data/youtube-stats.json', live: false },
 ];
 
 let youtubeStatsPromise = null;
@@ -22,12 +23,14 @@ let youtubeStatsPromise = null;
 function loadYoutubeStats() {
   if (!youtubeStatsPromise) {
     youtubeStatsPromise = (async () => {
-      for (const url of YOUTUBE_STATS_URLS) {
+      for (const source of YOUTUBE_STATS_SOURCES) {
         try {
-          const res = await fetch(url, { cache: 'no-cache' });
+          const res = await fetch(source.url, source.live
+            ? { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(5000) }
+            : { cache: 'no-cache' });
           if (!res.ok) continue;
           const data = await res.json();
-          if (data.viewCount != null) return data;
+          if (Number.isFinite(data.viewCount)) return { ...data, live: source.live };
         } catch {
           // try the next source
         }
@@ -46,9 +49,10 @@ function atLeast(n, step) {
 async function fillLiveStats(root) {
   const data = await loadYoutubeStats();
   if (!data) return;
+  const show = (n, step) => (data.live ? n.toLocaleString('en-US') : atLeast(n, step));
   const values = {
-    youtubeViews: atLeast(data.viewCount, 1000),
-    videosMade: data.videoCount != null ? atLeast(data.videoCount, 10) : null,
+    youtubeViews: show(data.viewCount, 1000),
+    videosMade: Number.isFinite(data.videoCount) ? show(data.videoCount, 10) : null,
   };
   for (const [key, value] of Object.entries(values)) {
     const el = root.querySelector(`[data-stat="${key}"]`);
