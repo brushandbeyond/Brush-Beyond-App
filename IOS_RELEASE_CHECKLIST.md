@@ -5,6 +5,8 @@ Updated December 7, 2026.
 
 **December 7, 2026: Apple approved 1.0 (4); released via API, state READY_FOR_SALE. Follow-ups: Google child-directed designation (now possible since the app is published), then revoke temporary Developer API key D3R6ZS86GL.**
 
+**December 7, 2026: 1.0.1 (build 5) — home YouTube stats update daily from the GitHub snapshot — uploaded, attached, and submitted for review (WAITING_FOR_REVIEW, submission e8ed6900). Manual release; run `ASC_VERSION=1.0.1 node scripts/app-store-submit.js release --confirm` after approval. Public privacy page in release-site still needs republishing.**
+
 **December 4, 2026: Apple rejected build 3 under 1.3 (support email visible outside parental gate on Privacy & Help) and 5.2.3 (proof of video rights). Fixed in build 4 (email only behind parent gate), attached channel-ownership PDF (`release/app-store/rights-evidence/`) and review notes, resubmitted same submission e061362b; state WAITING_FOR_REVIEW.**
 
 **November 18, 2026: version 1.0 (build 3) submitted for App Review via API (`scripts/app-store-submit.js`), submission `e061362b-4654-427f-822a-778ed04af03f`, state WAITING_FOR_REVIEW. App Privacy published by owner (Advertising Data → Third-Party Advertising, not linked, not tracking). Manual release: after approval run `node scripts/app-store-submit.js release --confirm`. Owner confirmed build 1.0 (3) works in TestFlight on iPhone and all lesson videos are set to Made for Kids in YouTube Studio (Nov 18).**
