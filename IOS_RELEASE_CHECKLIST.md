@@ -1,7 +1,9 @@
 # iOS Release Preparation
 
-Status: Release archive uploaded successfully to App Store Connect for TestFlight; Apple processing started. Tester access and beta review are not yet verified. Not published to the App Store.
-Updated December 4, 2026.
+Status: RELEASED — version 1.0 (build 4) approved and released December 7, 2026 (READY_FOR_SALE). Previous status: Release archive uploaded successfully to App Store Connect for TestFlight; Apple processing started. Tester access and beta review are not yet verified. Not published to the App Store.
+Updated December 7, 2026.
+
+**December 7, 2026: Apple approved 1.0 (4); released via API, state READY_FOR_SALE. Follow-ups: Google child-directed designation (now possible since the app is published), then revoke temporary Developer API key D3R6ZS86GL.**
 
 **December 4, 2026: Apple rejected build 3 under 1.3 (support email visible outside parental gate on Privacy & Help) and 5.2.3 (proof of video rights). Fixed in build 4 (email only behind parent gate), attached channel-ownership PDF (`release/app-store/rights-evidence/`) and review notes, resubmitted same submission e061362b; state WAITING_FOR_REVIEW.**
 
