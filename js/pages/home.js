@@ -1,21 +1,21 @@
-// Stats shown in the "fun facts" row below. The YouTube numbers (views,
-// videos) update themselves: a daily GitHub Action writes them to
-// js/data/youtube-stats.json, and this page reads that file live from
-// GitHub — see scripts/update-youtube-stats.js. The values here are only
-// the fallback shown if that file can't be loaded (e.g. offline) or hasn't
-// been filled in yet. `countriesReached` isn't public on YouTube, so it
-// stays manual — check YouTube Studio > Analytics > Audience.
+// Stats shown in the "fun facts" row below. A daily GitHub Action
+// (scripts/update-youtube-stats.js) writes the channel's YouTube numbers to
+// js/data/youtube-stats.json in the repo. The app downloads that file from
+// GitHub on the home screen, so numbers update daily without an App Store
+// release. The request is anonymous (no cookies, no referrer, no identifiers)
+// and sends nothing about the user. If it fails (offline), the copy bundled in
+// the app is shown rounded down ("64,000+") so an older snapshot still reads
+// as true. The STATS values are the last-resort fallback. `countriesReached`
+// isn't public on YouTube, so it stays manual (YouTube Studio > Analytics > Audience).
 const STATS = {
   videosMade: '120+',
   countriesReached: '30+',
   youtubeViews: '43,000+',
 };
 
-// Read live from GitHub so the iOS app picks up new numbers without an App
-// Store update; the bundled copy is the backup if GitHub is unreachable.
-const YOUTUBE_STATS_URLS = [
-  'https://raw.githubusercontent.com/brushandbeyond/Brush-Beyond-App/main/js/data/youtube-stats.json',
-  'js/data/youtube-stats.json',
+const YOUTUBE_STATS_SOURCES = [
+  { url: 'https://raw.githubusercontent.com/brushandbeyond/Brush-Beyond-App/main/js/data/youtube-stats.json', live: true },
+  { url: 'js/data/youtube-stats.json', live: false },
 ];
 
 let youtubeStatsPromise = null;
@@ -23,12 +23,14 @@ let youtubeStatsPromise = null;
 function loadYoutubeStats() {
   if (!youtubeStatsPromise) {
     youtubeStatsPromise = (async () => {
-      for (const url of YOUTUBE_STATS_URLS) {
+      for (const source of YOUTUBE_STATS_SOURCES) {
         try {
-          const res = await fetch(url, { cache: 'no-cache' });
+          const res = await fetch(source.url, source.live
+            ? { cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(5000) }
+            : { cache: 'no-cache' });
           if (!res.ok) continue;
           const data = await res.json();
-          if (data.viewCount != null) return data;
+          if (Number.isFinite(data.viewCount)) return { ...data, live: source.live };
         } catch {
           // try the next source
         }
@@ -39,12 +41,18 @@ function loadYoutubeStats() {
   return youtubeStatsPromise;
 }
 
+// Round down to a step and add "+", e.g. 64,890 → "64,000+", 167 → "160+".
+function atLeast(n, step) {
+  return (Math.floor(n / step) * step).toLocaleString('en-US') + '+';
+}
+
 async function fillLiveStats(root) {
   const data = await loadYoutubeStats();
   if (!data) return;
+  const show = (n, step) => (data.live ? n.toLocaleString('en-US') : atLeast(n, step));
   const values = {
-    youtubeViews: data.viewCount.toLocaleString('en-US'),
-    videosMade: data.videoCount != null ? data.videoCount.toLocaleString('en-US') : null,
+    youtubeViews: show(data.viewCount, 1000),
+    videosMade: Number.isFinite(data.videoCount) ? show(data.videoCount, 10) : null,
   };
   for (const [key, value] of Object.entries(values)) {
     const el = root.querySelector(`[data-stat="${key}"]`);
@@ -69,7 +77,7 @@ function profileBannerHTML() {
     <a class="profile-banner" href="#/profile">
       ${avatarHTML(profile.avatar, 'profile-banner__icon')}
       <span>
-        <strong>Welcome back, ${profile.nickname}!</strong>
+        <strong>Welcome back, ${escapeHTML(profile.nickname)}!</strong>
         <span class="profile-banner__sub">You've earned ${profile.badges.length} badge${profile.badges.length === 1 ? '' : 's'} — keep going!</span>
       </span>
     </a>
@@ -86,11 +94,10 @@ function continueWatchingHTML() {
   const lesson = getLessonById(last.id);
   if (!lesson) return '';
   if (hasBadge(lesson.id)) return ''; // already finished — nothing to continue
-  if (lesson.premium && !isPremium()) return ''; // no longer accessible
 
   const thumb =
     lesson.thumbnail ||
-    (lesson.videoId ? `https://img.youtube.com/vi/${lesson.videoId}/mqdefault.jpg` : null);
+    (lesson.videoId ? `assets/thumbnails/${lesson.videoId}.jpg` : null);
   const isTutorial = lesson.type === 'tutorial' && lesson.steps && lesson.steps.length > 0;
   const label = isTutorial ? '▶ Continue Your Tutorial' : '▶ Continue Watching';
   const subtitle = isTutorial
@@ -123,11 +130,14 @@ function maybeShowContinueWatchingPopup() {
   const lesson = getLessonById(last.id);
   if (!lesson) return;
   if (hasBadge(lesson.id)) return;
-  if (lesson.premium && !isPremium()) return;
 
   const seenKey = `bb_continue_popup_seen_${last.id}`;
-  if (sessionStorage.getItem(seenKey)) return;
-  sessionStorage.setItem(seenKey, '1');
+  try {
+    if (sessionStorage.getItem(seenKey)) return;
+    sessionStorage.setItem(seenKey, '1');
+  } catch {
+    return;
+  }
 
   const isTutorial = lesson.type === 'tutorial' && lesson.steps && lesson.steps.length > 0;
   const body = isTutorial
@@ -166,7 +176,7 @@ function renderHome(root) {
             ? ''
             : `
               <div class="hero__ctas">
-                <a class="btn btn--tutorial" href="#/profile">🎨 Create an Account to Continue</a>
+                <a class="btn btn--tutorial" href="#/profile">🎨 Create a Local Profile</a>
               </div>
             `
         }
@@ -198,7 +208,7 @@ function renderHome(root) {
       <a class="big-card big-card--history" href="#/history">
         <span class="big-card__icon">🏛</span>
         <h2>Art History</h2>
-        <p>Meet the artists, movements, and stories behind famous works. In-depth, Premium deep-dives are available for the extra curious.</p>
+        <p>Meet the artists, movements, and stories behind famous works. Explore in-depth lessons for the extra curious, all free.</p>
         <span class="big-card__count">${historyCount} lessons</span>
       </a>
       <a class="big-card big-card--tutorial" href="#/tutorials">
